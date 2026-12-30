@@ -1,0 +1,150 @@
+
+#include <Servo.h>
+
+// ---------------- PIN DEFINITIONS ----------------
+
+#define RADAR_PIN 11
+#define ARM_PIN 10
+#define ROTARY_PIN 9
+
+#define TRIG_PIN 4
+#define ECHO_PIN 3
+
+#define DETECTION_LED 13
+
+// ---------------- SETTINGS ----------------
+
+#define TARGET_DISTANCE 50
+
+#define RADAR_MIN 0
+#define RADAR_MAX 180
+#define SCAN_STEP 3
+
+#define ROTARY_INITIAL 90
+#define ARM_INITIAL 0
+
+Servo radarServo;
+Servo armServo;
+Servo rotaryServo;
+
+int radarAngle = 0;
+int direction = 1;
+
+// ---------------- ULTRASONIC SENSOR ----------------
+
+float readDistance() {
+
+  float readings[3];
+  int valid = 0;
+
+  for (int i = 0; i < 3; i++) {
+
+    digitalWrite(TRIG_PIN, LOW);
+    delayMicroseconds(5);
+
+    digitalWrite(TRIG_PIN, HIGH);
+    delayMicroseconds(10);
+
+    digitalWrite(TRIG_PIN, LOW);
+
+    long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+
+    if (duration > 0) {
+
+      float distance = duration * 0.0343 / 2.0;
+
+      if (distance >= 2 && distance <= 400) {
+        readings[valid] = distance;
+        valid++;
+      }
+    }
+
+    delay(10);
+  }
+
+  if (valid == 0) return -1;
+
+  float total = 0;
+
+  for (int i = 0; i < valid; i++) {
+    total += readings[i];
+  }
+
+  return total / valid;
+}
+
+// ---------------- SETUP ----------------
+
+void setup() {
+
+  Serial.begin(9600);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(DETECTION_LED, OUTPUT);
+
+  radarServo.attach(RADAR_PIN);
+  armServo.attach(ARM_PIN);
+  rotaryServo.attach(ROTARY_PIN);
+
+  radarServo.write(90);
+  armServo.write(ARM_INITIAL);
+  rotaryServo.write(ROTARY_INITIAL);
+
+  digitalWrite(DETECTION_LED, LOW);
+
+  delay(1000);
+
+  Serial.println("Three Servo Radar Demonstration");
+}
+
+// ---------------- LOOP ----------------
+
+void loop() {
+
+  radarServo.write(radarAngle);
+
+  delay(80);
+
+  float distance = readDistance();
+
+  Serial.print("Radar angle: ");
+  Serial.print(radarAngle);
+
+  Serial.print(" | Distance: ");
+
+  if (distance < 0) {
+
+    Serial.println("No echo");
+
+    digitalWrite(DETECTION_LED, LOW);
+
+  } else {
+
+    Serial.print(distance);
+    Serial.println(" cm");
+
+    if (distance <= TARGET_DISTANCE) {
+
+      digitalWrite(DETECTION_LED, HIGH);
+
+    } else {
+
+      digitalWrite(DETECTION_LED, LOW);
+    }
+  }
+
+  // Continuous radar scanning
+
+  radarAngle += SCAN_STEP * direction;
+
+  if (radarAngle >= RADAR_MAX) {
+    radarAngle = RADAR_MAX;
+    direction = -1;
+  }
+
+  if (radarAngle <= RADAR_MIN) {
+    radarAngle = RADAR_MIN;
+    direction = 1;
+  }
+}
